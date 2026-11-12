@@ -25,7 +25,7 @@ export const tools: Tool[] = [
     id: "personal-skills", url: "/tools/skills/", category: "ai", icon: "package",
     title: { zh: "个人 Skills", en: "Personal Skills" },
     description: { zh: "下载面向数据、交付、内容和职业材料的通用生产工作流。", en: "Download reusable production workflows for data, delivery, content, and career material." },
-    status: { zh: "10 个可下载", en: "10 downloads" },
+    status: { zh: "12 个可下载", en: "12 downloads" },
     tags: ["AI", "Skills", "生产流程", "workflow"]
   },
   {

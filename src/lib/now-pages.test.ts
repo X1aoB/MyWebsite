@@ -6,10 +6,17 @@ describe("Now 分类与文章路由", () => {
   const posts = [{ id: "project-snow-data-foundation", data: { title: "小吉终端：为可追溯 RAG 构建数据底座", description: "真实文章摘要", pubDate: new Date("2026-07-23"), draft: false } }];
   it("分类保持指定顺序，技术文章引用既有阅读页且不生成副本", () => {
     expect(now.sections.map((section) => section.title.zh)).toEqual(["日常分享", "面试经历", "技术文章", "随机攻略"]);
-    expect(now.sections.map((section) => getNowArticleSummaries(section, posts).length)).toEqual([3, 1, 1, 1]);
+    expect(now.sections.map((section) => getNowArticleSummaries(section, posts).length)).toEqual([4, 2, 2, 1]);
     const technical = getNowArticleSummaries(now.sections[2], posts);
-    expect(technical[0]).toMatchObject({ url: "/journal/project-snow-data-foundation/", includeTime: false, title: { zh: posts[0].data.title } });
-    const paths = nowArticlePaths(now.sections);
+    expect(technical.find((article) => article.source === "journal")).toMatchObject({ url: "/journal/project-snow-data-foundation/", includeTime: false, title: { zh: posts[0].data.title } });
+    const allPaths = nowArticlePaths(now.sections);
+    expect(allPaths).toHaveLength(8);
+    expect(allPaths.map((path) => path.params)).toEqual(expect.arrayContaining([
+      { section: "daily", slug: "autumn-recruiting-and-changbai-mountain" },
+      { section: "interviews", slug: "autumn-recruiting-zero-offers" },
+      { section: "technical", slug: "claude-video-generation-and-recording" }
+    ]));
+    const paths = allPaths.filter((path) => Date.parse(path.props.item.publishedAt) < Date.parse("2026-11-12"));
     expect(paths.map((path) => path.params)).toEqual([
       { section: "daily", slug: "failed-before-the-start" },
       { section: "daily", slug: "japan-trip-preparation" },
@@ -31,7 +38,7 @@ describe("Now 分类与文章路由", () => {
     expect(paths[4].props.item.description.zh).toContain("如果有更多问题，可以通过网站邮箱联系我，乐意解答√");
   });
   it("缺失或草稿引用不发布，重复引用只显示一次", () => {
-    const section: NowSection = { ...now.sections[2], journalIds: ["missing", "project-snow-data-foundation", "project-snow-data-foundation"] };
+    const section: NowSection = { ...now.sections[2], items: [], journalIds: ["missing", "project-snow-data-foundation", "project-snow-data-foundation"] };
     expect(getNowArticleSummaries(section, posts)).toHaveLength(1);
     expect(getNowArticleSummaries(section, [{ ...posts[0], data: { ...posts[0].data, draft: true } }])).toEqual([]);
     expect(getNowArticleSummaries(section)).toEqual([]);

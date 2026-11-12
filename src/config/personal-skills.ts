@@ -20,6 +20,22 @@ export const personalSkillGroups: Array<{ id: PersonalSkillGroup; title: { zh: s
 
 export const personalSkills: PersonalSkill[] = [
   {
+    slug: "high-value-task-authoring", group: "data", icon: "11",
+    title: { zh: "高经济价值任务制作", en: "High-value task authoring" },
+    summary: { zh: "从金融六期项目整理，覆盖选题查重、业务难度设计、参考解、评分与交付。", en: "Derived from the finance task project, covering deduplication, task design, reference solutions, scoring, and delivery." },
+    useWhen: { zh: "制作专业任务数据、蒸馏题目或需要独立评判的业务练习时。", en: "When producing professional task datasets, distillation exercises, or independently graded work." },
+    output: { zh: "设计卡、题面与附件、可复算参考解、考点和干净交付包。", en: "A design card, instructions, inputs, reproducible references, rubrics, and delivery package." },
+    tags: ["任务数据", "Rubrics", "独立审核"]
+  },
+  {
+    slug: "financial-workspace-production", group: "data", icon: "12",
+    title: { zh: "金融 Workspace 制作与审核", en: "Financial Workspace production" },
+    summary: { zh: "从 workspace二期项目整理，串联题前材料、原生工程、程序评分和申报前核验。", en: "Derived from Workspace phase two, connecting pre-task materials, native projects, scoring, and local submission checks." },
+    useWhen: { zh: "制作或返修金融 Workspace 题包，校对输入、参考成果与评分规则时。", en: "When building or repairing financial Workspace packages and aligning inputs, references, and rubrics." },
+    output: { zh: "题前 Workspace、INSTRUCTION、Reference、Rubrics、环境与在线填写表。", en: "A pre-task Workspace, INSTRUCTION, Reference, Rubrics, environment notes, and field text." },
+    tags: ["Workspace", "金融", "程序判分"]
+  },
+  {
     slug: "production-data-pipeline-runbook", group: "data", icon: "01",
     title: { zh: "生产数据管道运行手册", en: "Production data pipeline runbook" },
     summary: { zh: "规划批处理、虚拟机资源闸门、暂停恢复和故障记录。", en: "Plan batch jobs, VM resource gates, pause and recovery steps, and incident records." },

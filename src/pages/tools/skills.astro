@@ -6,7 +6,7 @@ import { personalSkillGroups, personalSkills } from "../../config/personal-skill
 import "../../styles/personal-skills.css";
 ---
 
-<BaseLayout title="个人 Skills" description="面向数据、交付、内容和职业材料的 10 个通用生产工作流 Skill。">
+<BaseLayout title="个人 Skills" description={`面向数据、交付、内容和职业材料的 ${personalSkills.length} 个通用生产工作流 Skill。`}>
   <section class="page-hero personal-skills-hero">
     <div class="container" data-reveal>
       <a class="text-link" href="/tools/"><span aria-hidden="true"><Icon name="arrow-left" /></span><LocalizedText zh="返回工具" en="Back to tools" /></a>

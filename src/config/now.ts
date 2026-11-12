@@ -135,8 +135,44 @@ const japanRouteGuide: NowItem = {
   tags: []
 };
 
+const autumnInterviewText = "自从几个月前xhs拷打之后，秋招投递几个月依旧0offer，投递后无尽的泡池子和AI面以及人格测试真的无敌了，后面学校线下招聘会投了一部分面了一个纯技术岗，八股考的人都废了，问了AI各种底层GPT/BERT，还有各种代码底层，自此道心崩溃，遂决定正式放弃任何硬技术相关岗位，拒绝任何Leetcode、ACM考查，认真做AI应用，搞点workflow和小组件开发和脚本开发还是更适合非科班宝宝体制，随后还有一家宠物用品公司，问了在嘉吉的相关工作以及自己做的小吉终端开发，感觉面的挺好的最后还是给拒了，现在还在继续投递，也许十二月中再无消息就可以放弃了，大环境差到这种地步确实也远超预期来的，艰难度日啊。";
+
+const claudeVideoText = `关于Claude视频生成和视频录制的问题：B站上能看到比较精致的视频普遍是prompt+Skill直接生成的视频，在此不便赘述，想做出好的视频主要是风格和主题内核有新意，发散即可。如果是想B站发的宣传片这种，可以有以下参考：
+
+1. 关于视频规格：由于B站压画质，让Claude做顶格高帧率和高分辨率（由于不是纯生成，带有截图意味着Claude会做大量截图，注意储存空间，同时可能会涉及单开test浏览器的问题会导致截图不全等问题，需要注意）
+
+2. 关于录制+生成：拍摄脚本可自拟/AI辅助生成，反复修改调整，生成方面将内核和主题告诉Claude，整个效果还是会出人意料，放心交给它，注意自己多看几遍观察细节看需不需要修即可。
+
+3. 关于BGM：AI经典的过于谨慎防止侵权，不过将要用的文件发给它，也就没有后续问题，不过它挺喜欢按节奏看谱剪辑的，BGM的节奏会影响它的风格，可以挑选合适的BGM或者让他加快节奏/无需按节奏剪辑即可。`;
+
+const autumnDailyText = "秋招完蛋了，谁家的金九银十，我怎么一个offer都没有，一看BOSS直聘全是实习转正，当下最该干的也许是健身+旅游（乐），不给就不给吧，毕业生没班上那大概不是我的问题了，十二月末打算和室友去一趟长白山，是时候把买的那么多鸟象巴塔套身上出门了，BYD已经对所有行业来者不拒了，已经放弃硬核开发了，谁来给我个班上。但是上班也挺痛苦的，不上班也挺痛苦的，什么时候给奔波一生中国人放个假。";
+
+const autumnInterviewNote: NowItem = {
+  slug: "autumn-recruiting-zero-offers",
+  publishedAt: "2026-11-12T01:00:00-05:00",
+  title: { zh: "秋招投递几个月依旧0offer", en: "秋招投递几个月依旧0offer" },
+  description: { zh: autumnInterviewText, en: autumnInterviewText },
+  tags: []
+};
+
+const claudeVideoNote: NowItem = {
+  slug: "claude-video-generation-and-recording",
+  publishedAt: "2026-11-12T01:00:01-05:00",
+  title: { zh: "关于Claude视频生成和视频录制的问题", en: "关于Claude视频生成和视频录制的问题" },
+  description: { zh: claudeVideoText, en: claudeVideoText },
+  tags: []
+};
+
+const autumnDailyNote: NowItem = {
+  slug: "autumn-recruiting-and-changbai-mountain",
+  publishedAt: "2026-11-12T01:00:02-05:00",
+  title: { zh: "秋招完蛋了，谁家的金九银十", en: "秋招完蛋了，谁家的金九银十" },
+  description: { zh: autumnDailyText, en: autumnDailyText },
+  tags: []
+};
+
 export const now = {
-  updatedAt: "2026-10-14",
+  updatedAt: "2026-11-12",
   intro: {
     zh: "小B的龙门阵和随想",
     en: "Xiao B's ramblings and thoughts"
@@ -147,7 +183,7 @@ export const now = {
       slug: "daily",
       label: { zh: "Daily sharing", en: "Daily sharing" },
       title: { zh: "日常分享", en: "Daily sharing" },
-      items: [failedBeforeTheStartNote, japanTripNote, dailyNote]
+      items: [autumnDailyNote, failedBeforeTheStartNote, japanTripNote, dailyNote]
     },
     {
       id: "now-interviews",
@@ -155,6 +191,7 @@ export const now = {
       label: { zh: "Interview notes", en: "Interview notes" },
       title: { zh: "面试经历", en: "Interview experiences" },
       items: [
+        autumnInterviewNote,
         {
           slug: "xiaohongshu-ai-data-interview",
           publishedAt: "2026-09-03T14:23:32+08:00",
@@ -203,7 +240,7 @@ My main problem was not a total lack of experience, but an inability to present 
       slug: "technical",
       label: { zh: "Technical writing", en: "Technical writing" },
       title: { zh: "技术文章", en: "Technical articles" },
-      items: [],
+      items: [claudeVideoNote],
       journalIds: ["project-snow-data-foundation"]
     },
     {

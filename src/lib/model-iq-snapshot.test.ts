@@ -4,6 +4,7 @@ import {
   mergeModelIqSummaries,
   parseModelIqSnapshot,
   parseModelIqSummary,
+  parseModelIqTrends,
   parseRadarEfficiency
 } from "./model-iq";
 
@@ -33,5 +34,31 @@ describe("Model IQ snapshot normalization", () => {
     ], "2026-09-21T09:00:00Z");
     expect(snapshot.status).toBe("unavailable");
     expect(parseModelIqSnapshot(snapshot)).toMatchObject({ status: "unavailable", rows: [] });
+  });
+
+  it("reads valid_tasks from the published historical data file", () => {
+    expect(parseRadarEfficiency({ points: [{ model: "gpt-6-astra", effort: "high", iq: 100, passed: 80, valid_tasks: 120 }] })?.rows[0].tasks).toBe(120);
+  });
+
+  it("includes latest when comparisons omit its model configuration", () => {
+    const latest = { date: "2026-09-13T00:00:00Z", score: 110.3, model: "gpt-5.6-sol", reasoning_effort: "max", passed: 82, tasks: 112 };
+    const summary = parseModelIqSummary({ model_iq: { latest, comparisons: { high: { label: "GPT-5.6 Sol high", model: "gpt-5.6-sol", reasoning_effort: "high", latest: { ...latest, reasoning_effort: "high", score: 98.2 } } } } });
+    expect(summary?.rows).toHaveLength(2);
+    expect(summary?.rows[0]).toMatchObject({ label: "GPT-5.6 Sol", reasoningEffort: "max", score: 110.3 });
+  });
+
+  it("uses one latest four-task batch without mixing task sets or older missing configs", () => {
+    const summary = parseModelIqTrends({ schema: "intelligence-trends/1", batches: [
+      { id: "old", protocol: "codex-four-weighted-150-v2", score_max: 150, completed_at: "2026-11-10T00:00:00Z", points: [{ model: "gpt-6-astra", effort: "max", score: 140 }] },
+      { id: "new", protocol: "codex-four-weighted-150-v2", score_max: 150, completed_at: "2026-11-12T00:00:00Z", points: [{ model: "gpt-6.1-sol", effort: "high", score: 135 }, { model: "broken", effort: "high", score: 151 }] },
+      { id: "other", protocol: "unrelated", score_max: 150, completed_at: "2026-11-13T00:00:00Z", points: [{ model: "other", effort: "max", score: 150 }] }
+    ] });
+    expect(summary?.rows).toHaveLength(1);
+    expect(summary?.rows[0]).toMatchObject({ model: "gpt-6.1-sol", score: 135, benchmark: "four-task-150", roundId: "new" });
+    const legacy = parseModelIqSummary({ model_iq: { latest: { model: "gpt-6.1-sol", date: "2026-09-01", score: 90, reasoning_effort: "high", passed: 9, tasks: 10 } } });
+    const snapshot = buildModelIqSnapshot(null, legacy, [], "2026-11-12T01:00:00Z", summary);
+    expect(snapshot.rows).toHaveLength(2);
+    expect(parseModelIqSnapshot(snapshot)?.rows.map((row) => row.benchmark)).toEqual(["four-task-150", "legacy-iq"]);
+    expect(parseModelIqTrends({ schema: "unknown", batches: [] })).toBeNull();
   });
 });

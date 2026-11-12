@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ModelIqRow } from "./model-iq";
-import { modelIqFamily, modelIqPassRate, selectModelIqRows } from "./model-iq-view";
+import { modelIqFamilies, modelIqFamily, modelIqPassRate, selectModelIqRows } from "./model-iq-view";
 
 const row = (key: string, label: string, score: number, passed: number, tasks = 10): ModelIqRow => ({
   key, label, model: label.toLowerCase(), score, passed, tasks, date: "2026-09-09", status: "ok", reasoningEffort: "high"
@@ -30,5 +30,13 @@ describe("Model IQ filtering and sorting", () => {
 
   it("filters by reasoning effort after applying the model group", () => {
     expect(selectModelIqRows(rows, "gpt-5.6", "score", "en", "high").map(({ key }) => key)).toEqual(["a", "c"]);
+  });
+
+  it("keeps GPT-6.1, GPT-6 and future versions in their own groups", () => {
+    const versions = [row("new", "GPT-6.1 Sol", 120, 0), row("six", "GPT-6 Luna", 110, 0), row("old", "GPT-5.6 Terra", 100, 0), row("future", "GPT-7 Sol", 125, 0)];
+    expect(modelIqFamilies(versions)).toEqual(["gpt-7", "gpt-6.1", "gpt-6", "gpt-5.6"]);
+    expect(selectModelIqRows(versions, "gpt-6.1", "score", "en").map(({ key }) => key)).toEqual(["new"]);
+    expect(modelIqFamily(row("encoded", "gpt_6_1_terra", 100, 0))).toBe("gpt-6.1");
+    expect(modelIqFamily(row("compact", "gpt-56-sol", 100, 0))).toBe("gpt-5.6");
   });
 });

@@ -10,7 +10,7 @@ import "../styles/model-iq.css";
     <div>
       <div class="section-kicker"><LocalizedText zh="公开摘要" en="Live public summary" /></div>
       <h2 id="model-iq-dashboard-title"><LocalizedText zh="当前模型表现" en="Current model performance" /></h2>
-      <p><LocalizedText zh="按 Codex Radar 构建快照整理当前模型分数、任务通过情况与相对排名。" en="Current model scores, passed tasks, and relative rankings from a Codex Radar build snapshot." /></p>
+      <p><LocalizedText zh="按任务集查看 Codex Radar 分数，再筛选模型版本与推理强度。" en="Choose a Codex Radar task set, then filter by model version and reasoning effort." /></p>
     </div>
     <div class="model-iq-actions">
       <button type="button" data-model-iq-refresh>
@@ -59,6 +59,10 @@ import "../styles/model-iq.css";
     </section>
 
     <div class="model-iq-controls">
+      <label class="model-iq-effort-field">
+        <span data-controls-label="benchmark">任务集</span>
+        <select data-model-iq-benchmark aria-label="任务集筛选"></select>
+      </label>
       <div class="model-iq-filter-field">
         <span data-controls-label="family">模型族</span>
         <div class="model-iq-filter" role="group" aria-label="模型分区筛选" data-model-iq-filters></div>
@@ -79,6 +83,8 @@ import "../styles/model-iq.css";
       </label>
     </div>
 
+    <p class="model-iq-benchmark-note" data-benchmark-note></p>
+
     <div class="model-iq-ranking-head">
       <div>
         <span data-ranking-title>模型排名</span>
@@ -97,12 +103,13 @@ import "../styles/model-iq.css";
   <footer class="model-iq-source-note">
     <p><LocalizedText zh="IQ 为 Codex Radar 的第三方基准分，不代表通用智商，也不是本站独立测评；结果会受任务集、采样和发布状态影响。" en="IQ is Codex Radar's third-party benchmark score, not general intelligence and not an independent test by this site. Results depend on its task set, sampling, and publication status." /></p>
     <p><LocalizedText zh="数据来自" en="Data from" /> <a href="https://deng.codexradar.com/" target="_blank" rel="noreferrer">众测雷达 deng.codexradar.com <Icon name="arrow-up-right" /></a> · <a href={site.external.codexRadarSummary} target="_blank" rel="noreferrer">current.json <Icon name="arrow-up-right" /></a></p>
+    <p><a href="https://codexradar.com/data/intelligence-trends.json" target="_blank" rel="noreferrer"><LocalizedText zh="四题加权榜批次数据" en="Four-task weighted benchmark batches" /> <Icon name="arrow-up-right" /></a></p>
   </footer>
 </section>
 
 <script>
-  import { classifyModelIq, iqHueForScore, modelIqEndpoint, modelIqFallbackEndpoint, parseModelIqSnapshot, parseModelIqSummary, type ModelIqSummary, type ModelIqTier } from "../lib/model-iq";
-  import { modelIqFamily as familyOf, modelIqPassRate as passRate, selectModelIqRows, type ModelIqFamily as Family, type ModelIqSortMode as SortMode } from "../lib/model-iq-view";
+  import { classifyModelIq, iqHueForScore, modelIqEndpoint, modelIqFallbackEndpoint, parseModelIqSnapshot, parseModelIqSummary, type ModelIqBenchmark, type ModelIqSummary, type ModelIqTier } from "../lib/model-iq";
+  import { modelIqFamily as familyOf, modelIqFamilies, modelIqPassRate as passRate, selectModelIqRows, type ModelIqFamily as Family, type ModelIqSortMode as SortMode } from "../lib/model-iq-view";
 
   const initializeModelIqViewer = () => {
     const root = document.querySelector<HTMLElement>("[data-model-iq]");
@@ -118,11 +125,13 @@ import "../styles/model-iq.css";
     const errorMessage = root.querySelector<HTMLElement>("[data-model-iq-error-message]");
     const retry = root.querySelector<HTMLButtonElement>("[data-model-iq-retry]");
     const filters = root.querySelector<HTMLElement>("[data-model-iq-filters]");
+    const benchmark = root.querySelector<HTMLSelectElement>("[data-model-iq-benchmark]");
     const effort = root.querySelector<HTMLSelectElement>("[data-model-iq-effort]");
     const sort = root.querySelector<HTMLSelectElement>("[data-model-iq-sort]");
     const ranking = root.querySelector<HTMLOListElement>("[data-model-iq-ranking]");
     let snapshot: ModelIqSummary | null = null;
     let selectedFamily: Family = "all";
+    let selectedBenchmark: ModelIqBenchmark = "four-task-150";
     let selectedEffort = "all";
     let sortMode: SortMode = "score";
     let controller: AbortController | undefined;
@@ -142,13 +151,11 @@ import "../styles/model-iq.css";
         minute: "2-digit"
       }).format(date);
     };
-    const familyLabel = (family: Family) => ({
-      all: text("全部", "All"),
-      "gpt-6": "GPT-6",
-      "gpt-5.6": "GPT-5.6",
-      "gpt-5.5": "5.5",
-      other: text("其他", "Other")
-    })[family];
+    const familyLabel = (family: Family) => family === "all" ? text("全部", "All")
+      : family === "other" ? text("其他", "Other") : family.toUpperCase();
+    const benchmarkRows = () => snapshot?.rows.filter((row) => (row.benchmark || "legacy-iq") === selectedBenchmark) || [];
+    const isFourTask = () => selectedBenchmark === "four-task-150";
+    const scoreText = (value: number) => value.toFixed(isFourTask() ? 2 : 1);
     const iqTierLabel = (tier: ModelIqTier) => {
       const labels: Record<ModelIqTier, [string, string]> = {
         xhigh: ["超高", "Extra high"],
@@ -189,8 +196,9 @@ import "../styles/model-iq.css";
         "pass-rate": ["按任务通过率从高到低；相同时按 IQ 分数排序", "Pass rate, high to low; ties use IQ score"],
         name: ["按模型名称字母顺序排列", "Model name in alphabetical order"]
       };
-      root.querySelector<HTMLElement>("[data-ranking-copy]")!.textContent = text(...descriptions[sortMode])
-        + text("。分档：100+ 超高 · 90+ 高 · 80+ 中 · 80 以下低", ". Bands: 100+ extra high · 90+ high · 80+ medium · below 80 low");
+      root.querySelector<HTMLElement>("[data-ranking-copy]")!.textContent = isFourTask()
+        ? text("本批四题加权总分，满分 150", "Weighted score for this four-task batch, out of 150")
+        : text(...descriptions[sortMode]) + text("。分档：100+ 超高 · 90+ 高 · 80+ 中 · 80 以下低", ". Bands: 100+ extra high · 90+ high · 80+ medium · below 80 low");
     };
 
     const renderStaticCopy = () => {
@@ -213,6 +221,7 @@ import "../styles/model-iq.css";
         if (copy) node.textContent = text(...copy);
       });
       root.querySelector<HTMLElement>("[data-controls-label='family']")!.textContent = text("模型分区", "Model groups");
+      root.querySelector<HTMLElement>("[data-controls-label='benchmark']")!.textContent = text("任务集", "Task set");
       root.querySelector<HTMLElement>("[data-controls-label='effort']")!.textContent = text("推理强度", "Reasoning effort");
       root.querySelector<HTMLElement>("[data-controls-label='sort']")!.textContent = text("排序", "Sort by");
       root.querySelector<HTMLElement>("[data-ranking-title]")!.textContent = text("模型排名", "Model ranking");
@@ -224,17 +233,24 @@ import "../styles/model-iq.css";
       effort?.setAttribute("aria-label", text("推理强度筛选", "Reasoning effort filter"));
       ranking?.setAttribute("aria-label", text("模型 IQ 排名", "Model IQ ranking"));
       if (sort) {
-        sort.options[0].textContent = text("IQ 分数", "IQ score");
+        sort.options[0].textContent = isFourTask() ? text("加权总分", "Weighted score") : text("IQ 分数", "IQ score");
         sort.options[1].textContent = text("任务通过率", "Pass rate");
+        sort.options[1].disabled = isFourTask();
         sort.options[2].textContent = text("模型名称", "Model name");
       }
     };
 
     const renderFilters = () => {
       if (!snapshot || !filters) return;
-      const available = new Set(snapshot.rows.map(familyOf));
-      const familyOrder: Family[] = ["gpt-6", "gpt-5.6", "gpt-5.5", "other"];
-      const families: Family[] = ["all", ...familyOrder.filter((family) => available.has(family))];
+      const availableBenchmarks = [...new Set(snapshot.rows.map((row) => row.benchmark || "legacy-iq"))];
+      if (!availableBenchmarks.includes(selectedBenchmark)) selectedBenchmark = availableBenchmarks[0];
+      if (benchmark) {
+        benchmark.replaceChildren(...availableBenchmarks.map((value) => new Option(value === "four-task-150"
+          ? text("四题加权 · 150 分", "Four-task weighted · 150") : text("历史 IQ", "Historical IQ"), value)));
+        benchmark.value = selectedBenchmark;
+      }
+      const rows = benchmarkRows();
+      const families: Family[] = ["all", ...modelIqFamilies(rows)];
       const focusedFamily = document.activeElement instanceof HTMLElement && filters.contains(document.activeElement)
         ? document.activeElement.dataset.family : undefined;
       if (!families.includes(selectedFamily)) selectedFamily = "all";
@@ -258,7 +274,10 @@ import "../styles/model-iq.css";
       });
       if (focusedFamily && !families.includes(focusedFamily as Family)) filters.querySelector<HTMLButtonElement>("button[data-family='all']")?.focus();
       if (effort) {
-        const efforts = [...new Set(snapshot.rows.map((row) => row.reasoningEffort).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        const effortOrder = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
+        const efforts = [...new Set(rows.filter((row) => selectedFamily === "all" || familyOf(row) === selectedFamily)
+          .map((row) => row.reasoningEffort).filter(Boolean))]
+          .sort((a, b) => effortOrder.indexOf(a) - effortOrder.indexOf(b) || a.localeCompare(b));
         const selected = selectedEffort;
         effort.replaceChildren(new Option(text("全部", "All"), "all"));
         efforts.forEach((value) => effort.append(new Option(value, value)));
@@ -269,21 +288,23 @@ import "../styles/model-iq.css";
 
     const visibleRows = () => {
       if (!snapshot) return [];
-      return selectModelIqRows(snapshot.rows, selectedFamily, sortMode, locale() === "en" ? "en" : "zh-CN", selectedEffort);
+      return selectModelIqRows(benchmarkRows(), selectedFamily, sortMode, locale() === "en" ? "en" : "zh-CN", selectedEffort);
     };
 
     const renderOverview = () => {
       if (!snapshot) return;
-      const leader = snapshot.rows[0];
-      const average = snapshot.rows.reduce((total, row) => total + row.score, 0) / snapshot.rows.length;
-      const passed = snapshot.rows.reduce((total, row) => total + row.passed, 0);
-      const tasks = snapshot.rows.reduce((total, row) => total + row.tasks, 0);
-      root.querySelector<HTMLElement>("[data-model-iq-leader-score]")!.textContent = leader.score.toFixed(1);
-      root.querySelector<HTMLElement>("[data-model-iq-leader-name]")!.textContent = leader.label;
-      root.querySelector<HTMLElement>("[data-model-iq-average]")!.textContent = average.toFixed(1);
-      root.querySelector<HTMLElement>("[data-model-iq-pass-rate]")!.textContent = tasks ? `${((passed / tasks) * 100).toFixed(1)}%` : "—";
-      root.querySelector<HTMLElement>("[data-model-iq-pass-tasks]")!.textContent = text(`${passed} / ${tasks} 次任务`, `${passed} / ${tasks} tasks`);
-      root.querySelector<HTMLElement>("[data-model-iq-count]")!.textContent = String(snapshot.rows.length);
+      const rows = visibleRows();
+      const leader = [...rows].sort((a, b) => b.score - a.score)[0];
+      const average = rows.reduce((total, row) => total + row.score, 0) / rows.length;
+      const passed = rows.reduce((total, row) => total + row.passed, 0);
+      const tasks = rows.reduce((total, row) => total + row.tasks, 0);
+      root.querySelector<HTMLElement>("[data-model-iq-leader-score]")!.textContent = leader ? scoreText(leader.score) : "—";
+      root.querySelector<HTMLElement>("[data-model-iq-leader-name]")!.textContent = leader ? `${leader.label} · ${leader.reasoningEffort}` : "—";
+      root.querySelector<HTMLElement>("[data-model-iq-average]")!.textContent = rows.length ? scoreText(average) : "—";
+      root.querySelector<HTMLElement>("[data-overview-label='passRate']")!.textContent = isFourTask() ? text("任务集", "Task set") : text("总通过率", "Overall pass rate");
+      root.querySelector<HTMLElement>("[data-model-iq-pass-rate]")!.textContent = isFourTask() ? text("4 题", "4 tasks") : tasks ? `${((passed / tasks) * 100).toFixed(1)}%` : "—";
+      root.querySelector<HTMLElement>("[data-model-iq-pass-tasks]")!.textContent = isFourTask() ? text("加权满分 150", "Weighted maximum 150") : text(`${passed} / ${tasks} 次任务`, `${passed} / ${tasks} tasks`);
+      root.querySelector<HTMLElement>("[data-model-iq-count]")!.textContent = String(rows.length);
       const sourceStatus = root.querySelector<HTMLElement>("[data-model-iq-source-status]");
       if (sourceStatus) sourceStatus.textContent = snapshot.status === "partial" ? text("部分来源可用", "Partial sources") : text("构建快照", "Build snapshot");
     };
@@ -291,7 +312,7 @@ import "../styles/model-iq.css";
     const renderRanking = () => {
       if (!snapshot || !ranking) return;
       const rows = visibleRows();
-      const scores = snapshot.rows.map((entry) => entry.score);
+      const scores = benchmarkRows().map((entry) => entry.score);
       const minScore = Math.min(...scores);
       const maxScore = Math.max(...scores);
       ranking.replaceChildren();
@@ -301,23 +322,23 @@ import "../styles/model-iq.css";
         item.style.setProperty("--rank-order", String(index));
         item.style.setProperty("--iq-hue", String(iqHueForScore(row.score, minScore, maxScore)));
         const tier = classifyModelIq(row.score);
-        item.setAttribute("aria-label", `${row.label}, IQ ${row.score.toFixed(1)}, ${iqTierLabel(tier)}`);
+        item.setAttribute("aria-label", `${row.label}, ${scoreText(row.score)}`);
 
         const model = document.createElement("div");
         model.className = "model-iq-rank-model";
         const name = document.createElement("strong");
         name.textContent = row.label;
         const context = document.createElement("small");
-        context.textContent = `${row.reasoningEffort || text("默认", "default")} · ${row.source === "radar" ? "Radar" : "current.json"}`;
+        context.textContent = `${row.reasoningEffort || text("默认", "default")} · ${formatDate(row.date)}`;
         model.append(name, context);
 
         const score = document.createElement("div");
         score.className = "model-iq-rank-score";
         const scoreValue = document.createElement("strong");
-        scoreValue.textContent = row.score.toFixed(1);
+        scoreValue.textContent = scoreText(row.score);
         const scoreState = document.createElement("span");
-        scoreState.className = `is-${tier}`;
-        scoreState.textContent = iqTierLabel(tier);
+        scoreState.className = isFourTask() ? "" : `is-${tier}`;
+        scoreState.textContent = isFourTask() ? "/ 150" : iqTierLabel(tier);
         score.append(scoreValue, scoreState);
 
         const metrics = document.createElement("div");
@@ -331,7 +352,8 @@ import "../styles/model-iq.css";
           cell.append(strong, small);
           return cell;
         };
-        metrics.append(
+        if (isFourTask()) metrics.append(metric("4", text("任务", "tasks")), metric("150", text("满分", "maximum")));
+        else metrics.append(
           metric(String(row.passed), text("通过", "passed")),
           metric(String(row.tasks), text("任务", "tasks")),
           metric(row.tasks > 0 ? `${(passRate(row) * 100).toFixed(1)}%` : "—", text("通过率", "pass rate"))
@@ -344,12 +366,18 @@ import "../styles/model-iq.css";
 
     const render = () => {
       if (!snapshot || !content || !empty || !updated) return;
+      renderFilters();
+      if (isFourTask() && sortMode === "pass-rate") { sortMode = "score"; if (sort) sort.value = "score"; }
       renderStaticCopy();
       renderOverview();
-      renderFilters();
       renderRanking();
-      updated.dateTime = snapshot.updatedAt;
-      updated.textContent = formatDate(snapshot.updatedAt);
+      const rows = benchmarkRows();
+      const date = rows.map((row) => row.date).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+      updated.dateTime = date;
+      updated.textContent = formatDate(date);
+      root.querySelector<HTMLElement>("[data-benchmark-note]")!.textContent = isFourTask()
+        ? text(`四题权重 60 / 45 / 22.5 / 22.5，批次 ${rows[0]?.roundId || "—"}`, `Task weights 60 / 45 / 22.5 / 22.5, batch ${rows[0]?.roundId || "—"}`)
+        : text("历史 IQ 保留各模型的来源日期，采用历史任务通过率口径。", "Historical IQ retains each model's source date and task pass-rate basis.");
       content.hidden = false;
     };
 
@@ -408,12 +436,17 @@ import "../styles/model-iq.css";
 
     sort?.addEventListener("change", () => {
       sortMode = sort.value as SortMode;
-      renderSortDescription();
-      renderRanking();
+      render();
     });
     effort?.addEventListener("change", () => {
       selectedEffort = effort.value;
-      renderRanking();
+      render();
+    });
+    benchmark?.addEventListener("change", () => {
+      selectedBenchmark = benchmark.value as ModelIqBenchmark;
+      selectedFamily = "all";
+      selectedEffort = "all";
+      render();
     });
     refresh?.addEventListener("click", () => void load());
     retry?.addEventListener("click", () => void load());
@@ -433,6 +466,10 @@ import "../styles/model-iq.css";
 </script>
 
 <style>
+  .model-iq-controls { flex-wrap: wrap; }
+  .model-iq-benchmark-note { color: var(--muted); font-size: 0.75rem; overflow-wrap: anywhere; }
+  .model-iq-rank-score { flex-wrap: wrap; }
+  .model-iq-rank-score span { white-space: nowrap; }
   .model-iq-empty p { margin: 0 0 12px; }
   .model-iq-retry { padding: 9px 14px; color: var(--ink); background: var(--surface-solid); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font: inherit; font-size: 0.8rem; cursor: pointer; }
   .model-iq-retry:focus-visible { outline: 2px solid var(--ice-bright); outline-offset: 3px; }
